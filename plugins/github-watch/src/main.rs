@@ -146,25 +146,27 @@ fn public(state: &State, admin: bool) -> Value {
     value
 }
 fn html(state: &State) -> String {
-    let mut output = "<section><h1>GitHub 项目关注</h1>".to_owned();
-    for repo in &state.repositories {
+    let mut reports: Vec<_> = state
+        .repositories
+        .iter()
+        .flat_map(|repo| repo.reports.iter().map(move |report| (&repo.name, report)))
+        .collect();
+    reports.sort_by(|a, b| b.1.created_at.cmp(&a.1.created_at).then(a.0.cmp(b.0)));
+    let mut output = format!(
+        "<section class=\"github-watch github-static\"><header class=\"github-hero\"><h1>GitHub 项目关注</h1><p>{} 个项目 · {} 条分析</p></header>",
+        state.repositories.len(),
+        reports.len()
+    );
+    if reports.is_empty() {
+        output.push_str("<p class=\"github-report\">还没有更新分析。首次检查只建立基线，之后项目有变化时会生成分析。</p>");
+    }
+    for (name, report) in reports {
+        let summary: String = report.text.chars().take(240).collect();
         output.push_str(&format!(
-            "<h2><a href=\"https://github.com/{}\">{}</a></h2>",
-            escape(&repo.name),
-            escape(&repo.name)
+            "<article class=\"github-report\"><div class=\"github-report-meta\"><a href=\"https://github.com/{}\">{}</a><time>{}</time></div><details><summary><h2>{}</h2><p class=\"github-summary\">{}</p><span class=\"github-read\">查看分析</span></summary><p>{} → {}</p><div class=\"github-analysis\">{}</div><p>{}</p></details></article>",
+            escape(name), escape(name), escape(&report.created_at), escape(&report.target),
+            escape(&summary), escape(&report.base), escape(&report.head), escape(&report.text), escape(&report.coverage)
         ));
-        if repo.reports.is_empty() {
-            output.push_str("<p>已建立基线，等待项目更新。</p>");
-        }
-        for report in &repo.reports {
-            output.push_str(&format!(
-                "<article><h3>{}</h3><p>{}</p><pre>{}</pre><p>{}</p></article>",
-                escape(&report.target),
-                escape(&report.created_at),
-                escape(&report.text),
-                escape(&report.coverage)
-            ));
-        }
     }
     output.push_str("</section>");
     output

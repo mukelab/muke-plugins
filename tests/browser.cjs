@@ -7,7 +7,27 @@ const {openPage}=require('./cdp.cjs');
   await page.goto(base+'/github/');
   await until('document.querySelector(".github-analysis")?.textContent.includes("Verified change")');
   assert.equal(await page.evalJs('!!document.querySelector("#github-settings")'),false);
+  assert.ok(await page.evalJs('!!document.querySelector(".github-watch.feed-layout .timeline") && !!document.querySelector(".github-aside")'));
+  assert.equal(await page.evalJs('document.querySelector("#github-list details").open'),false);
+  await page.evalJs('document.querySelector("#github-list summary").click()');
+  assert.equal(await page.evalJs('document.querySelector("#github-list details").open'),true);
+  await page.evalJs('document.querySelector("[data-github-filter] ~ [data-github-filter]")?.click()');
+
   if(process.argv[3]==='--static') {
+   await page.evalJs(`(async()=>{
+    const {store}=await import('/assets/lib/store.js');
+    const repo=store.pluginsData['github-watch'].repositories[0];
+    store.pluginsData['github-watch'].repositories=Array.from({length:4},(_,i)=>({...repo,name:'example/repo'+i,reports:Array.from({length:5},(_,j)=>({...repo.reports[0],created_at:new Date(Date.UTC(2026,0,i*5+j+1)).toISOString(),target:'Update '+(i*5+j)}))}));
+    await MKBLOG._pages['/github'].render();
+   })()`);
+   assert.equal(await page.evalJs('document.querySelectorAll("#github-list .github-report").length'),15);
+   assert.equal(await page.evalJs('document.querySelector("#github-list h2").textContent'),'Update 19');
+   await page.evalJs('document.querySelector("#github-more").click()');
+   assert.equal(await page.evalJs('document.querySelectorAll("#github-list .github-report").length'),20);
+   await page.evalJs('document.querySelectorAll(".github-chip")[1].click()');
+   assert.equal(await page.evalJs('document.querySelectorAll("#github-list .github-report").length'),5);
+   assert.equal(await page.evalJs('!!document.querySelector("#github-more")'),false);
+
    await page.send('Emulation.setScriptExecutionDisabled',{value:true});await page.goto(base+'/github/');
    assert.ok(await page.evalJs('document.querySelector("#baked-body")?.textContent.includes("Verified change")'));
    assert.notEqual(await page.evalJs('getComputedStyle(document.querySelector("#baked-body")).display'),'none');
@@ -17,9 +37,20 @@ const {openPage}=require('./cdp.cjs');
    await until('!!document.querySelector("[data-admin-tab=plugins]")');
    await page.goto(base+'/github');await until('!!document.querySelector("#github-settings")');
    assert.equal(await page.evalJs('document.querySelector("#github-settings [name=token]").value'),'');
+   assert.equal(await page.evalJs('document.querySelector("#github-settings-panel").open'),false);
+   await page.evalJs('[...document.querySelectorAll(".github-chip")].find(button=>button.dataset.githubFilter==="example/missing").click()');
+   assert.ok(await page.evalJs('document.querySelector("#github-list").textContent.includes("还没有更新分析")'));
+   assert.equal(await page.evalJs('document.querySelector("#github-sync").textContent'),'检查当前项目');
+   await page.evalJs('document.querySelector(".github-chip").click();document.querySelector("#github-settings-panel").open=true;const prompt=document.querySelector("#github-settings [name=prompt]");prompt.value="Unsaved settings";prompt.dispatchEvent(new Event("input",{bubbles:true}))');
+
    await page.evalJs('document.querySelector("[data-github-edit]").click();document.querySelector("#github-repository-form [name=prompt]").value="Browser prompt trial";document.querySelector("#github-preview").click()');
    await until('document.querySelector("#github-repositories").textContent.includes("最近一次提示词试运行")');
    assert.equal(await page.evalJs('document.querySelector("#github-repository-form [name=prompt]").value'),'Browser prompt trial');
+   assert.equal(await page.evalJs('document.querySelector("#github-settings [name=prompt]").value'),'Unsaved settings');
+   await page.send('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
+   assert.ok(await page.evalJs('document.querySelector("#github-add").getBoundingClientRect().width>0'));
+   assert.ok(await page.evalJs('document.documentElement.scrollWidth<=window.innerWidth'));
+   await page.send('Emulation.clearDeviceMetricsOverride');
    await page.goto(base+'/admin?tab=tasks');
    await until('document.querySelector("#task-status")?.textContent.includes("检查 2 个，成功 1 个，失败 1 个")');
    assert.ok(await page.evalJs('[...document.querySelectorAll("#task-status tbody tr")].some(row=>row.textContent.includes("部分失败")&&row.textContent.includes("检查 2 个，成功 1 个，失败 1 个"))'));

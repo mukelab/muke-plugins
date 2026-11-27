@@ -1,6 +1,54 @@
-.github-watch { max-width: 960px; margin: 0 auto; padding: 20px; }
-.github-watch .github-repository { margin: 28px 0; }
-.github-watch .github-analysis, .github-card .github-analysis { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.8; }
-.github-watch .github-report { margin: 12px 0; }
-.github-watch textarea { min-height: 120px; }
-.github-watch .section-heading { flex-wrap: wrap; gap: 8px; }
+.github-watch .github-hero{padding:26px 16px 12px}
+.github-hero h1{font-size:26px;letter-spacing:-.5px}
+.github-hero h1>span{color:var(--blue)}
+.github-hero>p{font-size:14px;color:var(--muted);margin-top:8px}
+.github-facts,.github-actions{display:flex;flex-wrap:wrap;gap:14px;margin-top:10px;font-size:13px}
+.github-facts{color:var(--muted)}
+.github-facts strong{color:var(--ink);font-size:16px}
+.github-filters{display:flex;flex-wrap:wrap;gap:8px;padding:4px 16px 12px;border-bottom:1px solid var(--line)}
+.github-chip{border:1px solid var(--field);border-radius:999px;padding:5px 13px;font-size:13px;color:var(--muted);background:#fff;max-width:100%;overflow-wrap:anywhere}
+.github-chip.active{background:var(--ink);border-color:var(--ink);color:#fff}
+.github-chip small{margin-left:4px}
+.github-report{padding:16px;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+.github-report-meta{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px;font-size:12px;color:var(--muted);margin-bottom:8px}
+.github-report h2{font-size:17px;line-height:1.5}
+.github-report summary{cursor:pointer;list-style:none}
+.github-report summary::-webkit-details-marker{display:none}
+.github-summary{font-size:14px;line-height:1.7;color:var(--muted);margin:8px 0;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.github-read{font-size:13px}
+.github-report details[open] .github-summary,.github-report details[open] .github-read{display:none}
+.github-watch .github-analysis,.github-card .github-analysis{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.8}
+.github-report .github-analysis{margin:12px 0}
+.github-more{padding:18px;width:100%;text-align:center;color:var(--blue)}
+.github-aside>.side-card:first-child{margin-top:0}
+.github-aside .side-card{padding:16px}
+.github-aside .section-heading{flex-wrap:wrap;gap:8px;margin:0 0 12px}
+.github-aside h2{font-size:16px}
+.github-repository{padding:12px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}
+.github-source{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;text-align:left;font-size:14px}
+.github-source strong{overflow-wrap:anywhere;min-width:0}
+.github-source span{flex-shrink:0;font-size:12px;color:var(--muted)}
+.github-source.active strong{color:var(--blue)}
+.github-repository .small-label{margin-top:6px;line-height:1.7}
+.github-watch form{display:grid;gap:12px;margin-top:14px}
+.github-watch form label:not(.switch-line){display:grid;gap:6px;font-size:13px}
+.github-watch form input:not([type=checkbox]),.github-watch form textarea,.github-watch form select{width:100%;min-width:0;border:1px solid var(--field);border-radius:8px;padding:9px;background:#fff;color:var(--ink)}
+.github-watch .options-grid{display:grid;grid-template-columns:1fr;gap:12px}
+.github-watch textarea{min-height:120px;resize:vertical}
+.github-watch .dialog-actions{flex-wrap:wrap}
+.github-watch #github-repository-form{padding:0;border:0;box-shadow:none}
+.github-preview{margin-top:12px;font-size:13px}
+.github-preview .github-report{padding:8px 0;margin:0;border:0}
+.github-static{max-width:620px;margin:auto;background:#fff;border:1px solid var(--line)}
+@media(max-width:760px){
+ .feed-layout>.right-column.github-aside{display:block;position:static;max-height:none;overflow:visible;padding:12px}
+ .feed-layout>.right-column.github-aside>*{display:block}
+ .github-watch .github-hero{padding:22px 12px 10px}
+ .github-filters{padding:4px 12px 12px}
+ .github-report{padding:14px 12px}
+}
+.github-watch form label{margin:0}
+.github-watch form .switch-line{display:flex;align-items:center;gap:8px}
+.github-watch form input,.github-watch form textarea{margin-top:0}
+.github-watch form .switch-line input{margin:0}
+.github-watch form .dialog-actions .secondary{width:auto}
