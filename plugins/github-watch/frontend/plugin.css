@@ -1,0 +1,6 @@
+.github-watch { max-width: 960px; margin: 0 auto; padding: 20px; }
+.github-watch .github-repository { margin: 28px 0; }
+.github-watch .github-analysis, .github-card .github-analysis { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.8; }
+.github-watch .github-report { margin: 12px 0; }
+.github-watch textarea { min-height: 120px; }
+.github-watch .section-heading { flex-wrap: wrap; gap: 8px; }
