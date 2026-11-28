@@ -4,9 +4,24 @@ const {openPage}=require('./cdp.cjs');
  const base=process.argv[2],page=await openPage(base);
  const until=async expression=>{for(let i=0;i<200;i++){if(await page.evalJs(expression))return;await new Promise(r=>setTimeout(r,50));}throw new Error(expression+'\n'+await page.evalJs('document.body.innerText'));};
  try {
+  const delaySource=`window.originalFetch=window.fetch;window.fetch=async(...args)=>{if(String(args[0]).includes('plugin-data')) await new Promise(resolve=>window.releaseGithubFetch=resolve);return window.originalFetch(...args);};`;
+  const delayed=process.argv[3]!=='--static' ? await page.send('Page.addScriptToEvaluateOnNewDocument',{source:delaySource}) : null;
   await page.goto(base+'/github/');
+  if(process.argv[3]!=='--static') {
+   await until('!!document.querySelector(".github-watch .github-loading")');
+   assert.ok(await page.evalJs('!!document.querySelector(".github-watch .timeline") && !!document.querySelector(".github-aside")'));
+   await page.evalJs('window.releaseGithubFetch();window.fetch=window.originalFetch');
+   await page.send('Page.removeScriptToEvaluateOnNewDocument',{identifier:delayed.identifier});
+  }
   await until('document.querySelector(".github-analysis")?.textContent.includes("Verified change")');
   assert.equal(await page.evalJs('!!document.querySelector("#github-settings")'),false);
+  if(process.argv[3]!=='--static') {
+   await page.evalJs(`window.originalFetch=window.fetch;window.fetch=async(...args)=>{if(String(args[0]).includes('plugin-data')) await new Promise(resolve=>window.releaseGithubFetch=resolve);return window.originalFetch(...args);};window.githubReload=MKBLOG._pages['/github'].render();void 0;`);
+   assert.ok(await page.evalJs('document.querySelector("#github-list").textContent.includes("Verified change")'));
+   assert.equal(await page.evalJs('!!document.querySelector(".github-loading")'),false);
+   await page.evalJs('window.releaseGithubFetch();window.fetch=window.originalFetch;window.githubReload');
+  }
+
   assert.ok(await page.evalJs('!!document.querySelector(".github-watch.feed-layout .timeline") && !!document.querySelector(".github-aside")'));
   assert.equal(await page.evalJs('document.querySelector("#github-list details").open'),false);
   await page.evalJs('document.querySelector("#github-list summary").click()');

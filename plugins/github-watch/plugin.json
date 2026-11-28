@@ -1,7 +1,7 @@
 {
   "protocol": 1,
   "id": "github-watch",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "binary": "muke-plugin-github-watch",
   "name": "GitHub 项目关注",
   "description": "跟踪项目提交变化，使用公共模型服务生成更新分析。仓库和提示词在项目关注页管理。",

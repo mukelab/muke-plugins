@@ -52,3 +52,5 @@
 .github-watch form input,.github-watch form textarea{margin-top:0}
 .github-watch form .switch-line input{margin:0}
 .github-watch form .dialog-actions .secondary{width:auto}
+
+.github-loading{min-height:140px;padding:24px 16px;color:var(--muted);font-size:14px}

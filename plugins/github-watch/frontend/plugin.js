@@ -8,7 +8,7 @@ import { topTabsHTML } from '/assets/views/feed.js';
 const ID = 'github-watch', esc = MKBLOG.esc;
 let data = {}, profiles = [], active = false, editing = null;
 let filter = '', shown = 15, settingsOpen = false, settingsDraft = null, taskStatus = '';
-let controller, watchedTask = null;
+let controller, watchedTask = null, loadedRole = null;
 const reportHTML = report => `<article class="panel github-report"><h3>${esc(report.target || '提示词预览')}</h3><p class="small-label">${esc(report.created_at || '')}${report.base ? ` · ${esc(report.base.slice(0,8))} → ${esc(report.head.slice(0,8))}` : ''}</p><div class="github-analysis">${esc(report.text)}</div><p class="small-label">${esc(report.coverage || '')}</p></article>`;
 
 function editor(repo = {}) {
@@ -22,6 +22,10 @@ function reportListHTML() {
 }
 function render() {
  const admin = store.state.admin && !store.isStatic;
+ if (loadedRole === null) {
+  store.main.innerHTML = `<div class="feed-layout github-watch"><section class="timeline">${topTabsHTML(ID)}<header class="github-hero"><h1>GitHub 项目关注<span>。</span></h1><p>关注项目的最新变化，查看有依据的更新分析。</p><div class="github-facts"><span>— 个项目</span><span>— 条分析</span></div>${admin?'<div class="github-actions"><span>检查全部</span><a href="/admin?tab=tasks">后台任务</a></div><p class="small-label">正在读取任务状态…</p>':''}</header><div class="github-filters"><span class="github-chip">全部</span></div><div id="github-list" aria-busy="true"><p class="github-loading" data-github-loading>正在读取项目…</p></div></section><aside class="right-column github-aside"><section class="side-card github-projects"><div class="section-heading"><h2>${admin?'管理关注':'关注项目'}</h2></div><p class="small-label" data-github-loading>正在读取项目…</p></section></aside></div>`;
+  return;
+ }
  const repos = data.repositories || [];
  if (filter && !repos.some(repo=>repo.name===filter)) filter='';
  const total= repos.reduce((n,repo)=>n+repo.reports.length,0);
@@ -81,16 +85,31 @@ async function action(params) {
 async function enqueue(params) {
  try {const result=await api('sync-plugin',{id:ID,params});watchedTask=result.task_id;taskStatus=`任务 #${result.task_id} 已排队`;updateTaskStatus();toast(`已加入任务 #${result.task_id}，可在后台任务页查看或取消。`);}catch(e){toast(e.message);}
 }
-async function load() {
- data=store.isStatic ? store.pluginsData[ID] : (await apiGet('plugin-data',{id:ID},{signal:controller.signal})).data;
- if(store.state.admin && !store.isStatic) profiles=(await apiGet('llm-profiles',{},{signal:controller.signal})).profiles;
+async function load(signal = controller.signal) {
+ const admin = !!store.state.admin && !store.isStatic;
+ const [next, models] = await Promise.all([
+  store.isStatic ? store.pluginsData[ID] : apiGet('plugin-data',{id:ID},{signal}).then(result=>result.data),
+  admin ? apiGet('llm-profiles',{},{signal}).then(result=>result.profiles) : []
+ ]);
+ if (signal.aborted) return;
+ data=next;profiles=models;loadedRole=admin;
  if(active) render();
 }
 MKBLOG.registerPage('/github',{
  async render() {
-  beginView();active=true;controller=new AbortController();onViewLeave(()=>{active=false;controller.abort();editing=null;settingsDraft=null;});
-  store.main.innerHTML='<p class="panel">正在读取项目…</p>';
-  await load();
+  beginView();active=true;
+  const request = new AbortController();controller=request;
+  onViewLeave(()=>{active=false;request.abort();editing=null;settingsDraft=null;});
+  if (loadedRole !== (!!store.state.admin && !store.isStatic)) {loadedRole=null;data={};profiles=[];}
+  if(store.isStatic) {data=store.pluginsData[ID];loadedRole=false;}
+  render();
+  try {await load(request.signal);} catch(e) {
+   if(request.signal.aborted) return;
+   document.querySelectorAll('[data-github-loading]').forEach(el=>{el.textContent='读取失败，请重新打开项目关注页。';});
+   document.querySelector('#github-list')?.removeAttribute('aria-busy');
+   toast(e.message);
+  }
+  if(request.signal.aborted) return;
   if(store.state.admin && !store.isStatic && active) {
    const events=new EventSource('/api/tasks/events');let previous=null;
    events.addEventListener('tasks',event=>{
@@ -98,7 +117,7 @@ MKBLOG.registerPage('/github',{
     const latest=jobs.find(j=>j.id===watchedTask);
     if(latest) {taskStatus=`任务 #${latest.id} · ${({queued:'排队中',running:'检查中',succeeded:'已完成',failed:'失败',cancelled:'已取消',interrupted:'已中断'})[latest.state] || latest.state}${latest.phase?' · '+latest.phase:''}`;updateTaskStatus();}
     const finished=jobs.filter(j=>j.kind==='plugin_sync' && !['queued','running'].includes(j.state)).map(j=>j.id).join(',');
-    if(previous!==null && previous!==finished) load().catch(e=>toast(e.message));
+    if(previous!==null && previous!==finished) load(request.signal).catch(e=>{if(!request.signal.aborted) toast(e.message);});
     previous=finished;
    });
    onViewLeave(()=>events.close());
