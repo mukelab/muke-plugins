@@ -17,7 +17,15 @@
 .github-summary{font-size:14px;line-height:1.7;color:var(--muted);margin:8px 0;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .github-read{font-size:13px}
 .github-report details[open] .github-summary,.github-report details[open] .github-read{display:none}
-.github-watch .github-analysis,.github-card .github-analysis{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.8}
+.github-watch .github-analysis,.github-card .github-analysis{overflow-wrap:anywhere;line-height:1.8}
+.github-analysis.plain{white-space:pre-wrap}
+.github-analysis p{margin:.45em 0}
+.github-analysis ul,.github-analysis ol{margin:.45em 0;padding-left:1.35em}
+.github-analysis li{margin:.2em 0}
+.github-analysis h4{margin:.7em 0 .3em;font-size:.95rem}
+.github-analysis strong{font-weight:600}
+.github-analysis code{font-family:ui-monospace,'Cascadia Code',Consolas,monospace;font-size:.9em;background:#f1f4f9;border-radius:var(--r-chip);padding:1px 6px;overflow-wrap:anywhere}
+.github-analysis a{color:inherit}
 .github-report .github-analysis{margin:12px 0}
 .github-more{padding:18px;width:100%;text-align:center;color:var(--blue)}
 .github-aside>.side-card:first-child{margin-top:0}

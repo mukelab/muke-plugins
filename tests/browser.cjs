@@ -13,11 +13,17 @@ const {openPage}=require('./cdp.cjs');
    await page.evalJs('window.releaseGithubFetch();window.fetch=window.originalFetch');
    await page.send('Page.removeScriptToEvaluateOnNewDocument',{identifier:delayed.identifier});
   }
-  await until('document.querySelector(".github-analysis")?.textContent.includes("Verified change")');
+  await until('document.querySelector(".github-analysis")?.textContent.includes("配置迁移")');
+  // Markdown 渲染：小节加粗、列表与行内代码成形，注入脚本保持转义
+  assert.ok(await page.evalJs('!!document.querySelector(".github-analysis strong")'));
+  assert.ok(await page.evalJs('!!document.querySelector(".github-analysis ul li")'));
+  assert.ok(await page.evalJs('!!document.querySelector(".github-analysis code")'));
+  assert.ok(await page.evalJs('!document.querySelector(".github-analysis script") && !document.querySelector(".github-analysis").innerHTML.includes("<script>")'));
+  assert.equal(await page.evalJs('document.querySelector(".github-summary").textContent.includes("**")'),false);
   assert.equal(await page.evalJs('!!document.querySelector("#github-settings")'),false);
   if(process.argv[3]!=='--static') {
    await page.evalJs(`window.originalFetch=window.fetch;window.fetch=async(...args)=>{if(String(args[0]).includes('plugin-data')) await new Promise(resolve=>window.releaseGithubFetch=resolve);return window.originalFetch(...args);};window.githubReload=MKBLOG._pages['/github'].render();void 0;`);
-   assert.ok(await page.evalJs('document.querySelector("#github-list").textContent.includes("Verified change")'));
+   assert.ok(await page.evalJs('document.querySelector("#github-list").textContent.includes("配置迁移")'));
    assert.equal(await page.evalJs('!!document.querySelector(".github-loading")'),false);
    await page.evalJs('window.releaseGithubFetch();window.fetch=window.originalFetch;window.githubReload');
   }
@@ -44,7 +50,7 @@ const {openPage}=require('./cdp.cjs');
    assert.equal(await page.evalJs('!!document.querySelector("#github-more")'),false);
 
    await page.send('Emulation.setScriptExecutionDisabled',{value:true});await page.goto(base+'/github/');
-   assert.ok(await page.evalJs('document.querySelector("#baked-body")?.textContent.includes("Verified change")'));
+   assert.ok(await page.evalJs('document.querySelector("#baked-body")?.textContent.includes("配置迁移")'));
    assert.notEqual(await page.evalJs('getComputedStyle(document.querySelector("#baked-body")).display'),'none');
   } else {
    await page.goto(base+'/admin');await until('!!document.querySelector("#auth-form")');
@@ -68,8 +74,8 @@ const {openPage}=require('./cdp.cjs');
    await page.send('Emulation.clearDeviceMetricsOverride');
    await page.goto(base+'/admin?tab=tasks');
    await until('document.querySelector("#task-status")?.textContent.includes("检查 2 个，成功 1 个，失败 1 个")');
-   assert.ok(await page.evalJs('[...document.querySelectorAll("#task-status tbody tr")].some(row=>row.textContent.includes("部分失败")&&row.textContent.includes("检查 2 个，成功 1 个，失败 1 个"))'));
-   assert.ok(await page.evalJs('[...document.querySelectorAll("#task-status tbody tr")].some(row=>row.cells[1].textContent==="失败"&&row.textContent.includes("检查 1 个，成功 0 个，失败 1 个"))'));
+   assert.ok(await page.evalJs('[...document.querySelectorAll("#task-status tbody tr:not(.task-log-row)")].some(row=>row.textContent.includes("部分失败")&&row.textContent.includes("检查 2 个，成功 1 个，失败 1 个"))'));
+   assert.ok(await page.evalJs('[...document.querySelectorAll("#task-status tbody tr:not(.task-log-row)")].some(row=>row.cells[1].textContent==="失败"&&row.textContent.includes("检查 1 个，成功 0 个，失败 1 个"))'));
   }
   assert.deepEqual(page.errors,[]);
   console.log('PASS: GitHub plugin '+(process.argv[3]==='--static'?'static and no-JS pages':'public/admin pages and prompt trial'));

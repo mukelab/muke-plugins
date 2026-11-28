@@ -31,7 +31,7 @@ def main():
         def do_POST(self):
             body=json.loads(self.rfile.read(int(self.headers['Content-Length'])))
             self.send_response(200);self.send_header('Content-Type','application/json');self.end_headers()
-            self.wfile.write(json.dumps({'status':'completed','output':[{'type':'message','content':[{'type':'output_text','text':'Verified change in src/settings.rs'}]}],'usage':{'input_tokens':10,'output_tokens':5}}).encode())
+            self.wfile.write(json.dumps({'status':'completed','output':[{'type':'message','content':[{'type':'output_text','text':'**更新要点**\n- **配置迁移**调整了默认值 <script>bad()</script>\n\n**依据与说明**\n- 修改见 `src/settings.rs`'}]}],'usage':{'input_tokens':10,'output_tokens':5}}).encode())
         def do_GET(self):
             path=self.path.split('?')[0]
             requests.append(path)
@@ -64,7 +64,7 @@ def main():
                         on_model();on_model=None
                     reply={'type':'host_result','id':value['id']}
                     if fail_model:reply['error']='simulated model failure'
-                    else:reply['result']={'text':'Verified change in src/settings.rs <script>bad</script>','model':'fixture','usage':{'input_tokens':10,'output_tokens':5}}
+                    else:reply['result']={'text':'**更新要点**\n- **配置迁移**调整了默认值 <script>bad()</script>\n\n**依据与说明**\n- 修改见 `src/settings.rs`','model':'fixture','usage':{'input_tokens':10,'output_tokens':5}}
                     process.stdin.write(json.dumps(reply)+'\n');process.stdin.flush()
                 elif value['type']=='result':result=value
                 elif value['type']=='error':raise AssertionError(value)
@@ -74,13 +74,14 @@ def main():
             return result
         assert invoke('check')['result']['id']=='github-watch'
         invoke('admin',{'action':'settings','profile':1,'token':'private-github-token','prompt':'Focus on configuration compatibility'})
-        invoke('admin',{'action':'save','name':'example/demo','mode':'branch','publish':True})
+        invoke('admin',{'action':'save','name':'example/demo','mode':'branch'})
         assert invoke('sync')['posts']==[] and not calls
         assert state['repositories'][0]['baseline']['sha']=='a'*40
         current['sha']='b'*40
-        result=invoke('sync');assert len(result['posts'])==1 and len(calls)==1
+        result=invoke('sync');assert result['posts']==[] and len(calls)==1
         assert state['repositories'][0]['baseline']['sha']=='b'*40
         assert 'Focus on configuration compatibility' in calls[-1]['params']['instructions']
+        assert '更新要点' in calls[-1]['params']['instructions'] and 'Markdown' in calls[-1]['params']['instructions']
         assert 'src/settings.rs' in calls[-1]['params']['input']
         assert invoke('sync')['posts']==[] and len(calls)==1
         result=invoke('sync',{'action':'preview','repository':'example/demo','prompt':'Focus on performance'})
@@ -91,10 +92,13 @@ def main():
         assert invoke('sync')['result']['summary']['failed']==1
         assert state['repositories'][0]['baseline']['sha']=='b'*40
         fail_model=False;current['status']='diverged'
-        assert len(invoke('sync')['posts'])==1
+        assert invoke('sync')['posts']==[]
         assert 'diverged' in state['repositories'][0]['reports'][0]['coverage']
         public=invoke('data')['result'];assert 'private-github-token' not in json.dumps(public) and 'Focus on' not in json.dumps(public)
+        # 关闭「仅管理员可见」后导出包含内容且 XSS 保持转义，再恢复默认隐藏
+        invoke('admin',{'action':'settings','profile':1,'admin_only':False})
         exported=invoke('export')['result']['items'];assert '<script>' not in exported['html'] and '&lt;script&gt;' in exported['html']
+        invoke('admin',{'action':'settings','profile':1,'admin_only':True})
         invoke('admin',{'action':'save','name':'example/demo','mode':'release','watch_assets':True})
         count=len(calls);invoke('sync');assert len(calls)==count
         current['asset']=2
@@ -160,10 +164,16 @@ def e2e(args,root,fixture,server,current):
         done(call('install-plugin',{'source_kind':'local','source':str(fixture)})['task_id'])
         call('save-plugin',{'id':'github-watch','enabled':1,'values':{}})
         call('plugin-admin',{'id':'github-watch','action':'settings','profile':profile,'prompt':'Summarize configuration changes'})
-        call('plugin-admin',{'id':'github-watch','action':'save','name':'example/demo','mode':'branch','publish':True})
+        call('plugin-admin',{'id':'github-watch','action':'save','name':'example/demo','mode':'branch'})
         done(call('sync-plugin',{'id':'github-watch'})['task_id'])
         current['sha']='e'*40
-        assert done(call('sync-plugin',{'id':'github-watch'})['task_id'])['result']['added']==1
+        assert done(call('sync-plugin',{'id':'github-watch'})['task_id'])['result']['added']==0
+        assert call('posts')['posts']==[]
+        # 仅管理员可见默认开启（管理员视角读取设置标记；访客侧由单元测试覆盖）
+        assert call('plugin-data',id='github-watch')['data']['settings']['admin_only'] is True
+        # 后续浏览器与静态导出均验证公开视图，这里关闭可见性
+        call('plugin-admin',{'id':'github-watch','action':'settings','profile':profile,'admin_only':False})
+        assert call('plugin-data',id='github-watch')['data']['settings']['admin_only'] is False
         call('plugin-admin',{'id':'github-watch','action':'save','name':'example/missing','mode':'branch'})
         partial=done(call('sync-plugin',{'id':'github-watch'})['task_id'])
         assert partial['result']['plugin_result']['summary']=={'total':2,'succeeded':1,'failed':1}
@@ -171,7 +181,7 @@ def e2e(args,root,fixture,server,current):
         assert failed['result']['plugin_result']['summary']=={'total':1,'succeeded':0,'failed':1}
         subprocess.run(['node',str(ROOT/'tests/browser.cjs'),base],check=True)
         call('plugin-admin',{'id':'github-watch','action':'remove','name':'example/missing'})
-        assert len(call('posts')['posts'])==1
+        assert call('posts')['posts']==[]
         done(call('export',{})['task_id'])
         with socket.socket() as listener:
             listener.bind(('127.0.0.1',0));static_port=listener.getsockname()[1]
@@ -179,6 +189,7 @@ def e2e(args,root,fixture,server,current):
         try:subprocess.run(['node',str(ROOT/'tests/browser.cjs'),f'http://127.0.0.1:{static_port}','--static'],check=True)
         finally:static.terminate();static.wait(timeout=10)
         assert 'private-model-key' not in (root/'dist/assets/content.json').read_text()
+        assert '配置迁移' in (root/'dist/assets/content.json').read_text()
         print('PASS: real MUKE install, shared model call, imported post, prompt preview and static export')
     finally:process.terminate();process.wait(timeout=15)
 
