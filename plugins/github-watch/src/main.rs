@@ -12,6 +12,9 @@ const FORMAT: &str = "输出使用简体中文 Markdown，固定为两个小节�
 fn default_true() -> bool {
     true
 }
+fn default_day() -> i64 {
+    1440
+}
 
 #[derive(Default, Serialize, Deserialize)]
 #[serde(default)]
@@ -33,6 +36,8 @@ struct Repository {
     prereleases: bool,
     watch_assets: bool,
     prompt: String,
+    #[serde(default = "default_day")]
+    interval_minutes: i64,
     github_id: u64,
     baseline: Option<Target>,
     seen: Vec<String>,
@@ -78,6 +83,13 @@ fn digest(text: &str) -> String {
 }
 fn now() -> String {
     chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, true)
+}
+/// 项目是否到期需要检查：从未检查过（建立基线）或距上次检查已超过刷新频率。
+fn due(repo: &Repository) -> bool {
+    let Ok(checked) = chrono::DateTime::parse_from_rfc3339(&repo.checked_at) else {
+        return true;
+    };
+    chrono::Utc::now().timestamp() - checked.timestamp() >= repo.interval_minutes * 60
 }
 fn truncate(text: &str, max: usize) -> String {
     text.chars().take(max).collect()
@@ -140,6 +152,7 @@ fn public(state: &State, admin: bool) -> Value {
         let mut result = json!({"name":repo.name,"mode":repo.mode,"branch":repo.branch,"checked_at":repo.checked_at,"reports":reports,"baseline":repo.baseline.as_ref().map(|b|json!({"sha":b.sha,"label":b.label}))});
         if admin {
             result["filter"]=json!(repo.filter); result["prereleases"]=json!(repo.prereleases); result["watch_assets"]=json!(repo.watch_assets);
+            result["interval_minutes"]=json!(repo.interval_minutes);
             result["prompt"]=json!(repo.prompt); result["error"]=json!(repo.error);
             result["preview"]=repo.preview.as_ref().map(|report|json!({"text":report.text,"created_at":report.created_at,"coverage":report.coverage})).unwrap_or(Value::Null);
         }
@@ -176,9 +189,16 @@ fn html(state: &State) -> String {
     }
     for (name, report) in reports {
         let summary: String = report.text.chars().take(240).collect();
+        let created = chrono::DateTime::parse_from_rfc3339(&report.created_at)
+            .map(|time| {
+                time.with_timezone(&chrono::Local)
+                    .format("%Y年%-m月%-d日 %H:%M")
+                    .to_string()
+            })
+            .unwrap_or_else(|_| report.created_at.clone());
         output.push_str(&format!(
             "<article class=\"github-report\"><div class=\"github-report-meta\"><a href=\"https://github.com/{}\">{}</a><time>{}</time></div><details><summary><h2>{}</h2><p class=\"github-summary\">{}</p><span class=\"github-read\">查看分析</span></summary><p>{} → {}</p><div class=\"github-analysis\">{}</div><p>{}</p></details></article>",
-            escape(name), escape(name), escape(&report.created_at), escape(&report.target),
+            escape(name), escape(name), escape(&created), escape(&report.target),
             escape(&summary), escape(&report.base), escape(&report.head), escape(&report.text), escape(&report.coverage)
         ));
     }
@@ -219,8 +239,12 @@ fn admin(state: &mut State, params: &Value) -> Result<Value> {
             let branch = params["branch"].as_str().unwrap_or("").trim();
             let filter = params["filter"].as_str().unwrap_or("").trim();
             let prompt = params["prompt"].as_str().unwrap_or("").trim();
+            let interval_minutes = params["interval"].as_i64().unwrap_or(1440);
             if branch.len() > 200 || filter.len() > 100 || prompt.len() > 16000 {
                 bail!("仓库设置过长");
+            }
+            if !(5..=10080).contains(&interval_minutes) {
+                bail!("刷新频率需在 5–10080 分钟之间");
             }
             let previous = state
                 .repositories
@@ -245,6 +269,7 @@ fn admin(state: &mut State, params: &Value) -> Result<Value> {
             repo.branch = branch.into();
             repo.filter = filter.into();
             repo.prompt = prompt.into();
+            repo.interval_minutes = interval_minutes;
             repo.prereleases = params["prereleases"] == true;
             repo.watch_assets = params["watch_assets"] == true;
             if let Some(index) = previous {
@@ -279,10 +304,15 @@ fn sync(state: &mut State, params: &Value) -> Result<Value> {
         &state.prompt
     };
     let client = github::Client::new(&state.token);
+    let scheduled = params["scheduled"] == true;
     let mut failed = 0;
     let mut checked = 0;
     for repo in &mut state.repositories {
         if selected.is_some_and(|name| name != repo.name) {
+            continue;
+        }
+        // 定时调度只检查到期的项目；手动同步（含指定仓库与全部同步）立即检查
+        if scheduled && !preview && !due(repo) {
             continue;
         }
         checked += 1;

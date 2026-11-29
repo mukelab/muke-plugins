@@ -1,14 +1,1 @@
-{
-  "protocol": 1,
-  "id": "github-watch",
-  "version": "0.1.2",
-  "binary": "muke-plugin-github-watch",
-  "name": "GitHub 项目关注",
-  "description": "跟踪项目提交变化，使用公共模型服务生成更新分析。仓库和提示词在项目关注页管理。",
-  "label_color": "#4e6b89",
-  "methods": ["sync", "data", "admin", "export"],
-  "capabilities": ["llm.generate"],
-  "fields": [{"key":"sync_minutes","label":"检查间隔（分钟）","type":"number","default":60,"min":5,"max":10080}],
-  "frontend": {"module":"plugin.js","style":"plugin.css"},
-  "page": {"route":"/github","title":"项目关注","description":"GitHub 项目变化与分析","tab":true}
-}
+{"protocol": 1, "id": "github-watch", "version": "0.1.3", "binary": "muke-plugin-github-watch", "name": "GitHub 项目关注", "description": "跟踪项目提交变化，使用公共模型服务生成更新分析。仓库和提示词在项目关注页管理。", "label_color": "#4e6b89", "methods": ["sync", "data", "admin", "export"], "capabilities": ["llm.generate"], "fields": [{"key": "sync_minutes", "label": "检查间隔（分钟）", "type": "number", "default": 60, "min": 5, "max": 10080}], "frontend": {"module": "plugin.js", "style": "plugin.css"}, "page": {"route": "/github", "title": "项目关注", "description": "GitHub 项目变化与分析", "tab": true}}

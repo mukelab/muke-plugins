@@ -75,9 +75,26 @@ def main():
         assert invoke('check')['result']['id']=='github-watch'
         invoke('admin',{'action':'settings','profile':1,'token':'private-github-token','prompt':'Focus on configuration compatibility'})
         invoke('admin',{'action':'save','name':'example/demo','mode':'branch'})
+        # 默认刷新频率为每天；保存自定义频率后对管理员可见
+        data=invoke('data',{'admin':True})['result']
+        assert data['repositories'][0]['interval_minutes']==1440
+        invoke('admin',{'action':'save','name':'example/demo','mode':'branch','interval':30})
+        assert invoke('data',{'admin':True})['result']['repositories'][0]['interval_minutes']==30
+        try:
+            invoke('admin',{'action':'save','name':'example/demo','mode':'branch','interval':4})
+            raise SystemExit('刷新频率下限未生效')
+        except AssertionError:
+            pass
+        # 定时调度（scheduled=true）只检查到期项目；手动同步始终检查
         assert invoke('sync')['posts']==[] and not calls
         assert state['repositories'][0]['baseline']['sha']=='a'*40
         current['sha']='b'*40
+        scheduled=invoke('sync',{'scheduled':True})
+        assert scheduled['result']['summary']['total']==0 and len(calls)==0
+        state['repositories'][0]['checked_at']='2020-01-01T00:00:00+00:00'
+        expired=invoke('sync',{'scheduled':True})
+        assert expired['result']['summary']['total']==1
+        assert state['repositories'][0]['checked_at']!='2020-01-01T00:00:00+00:00'
         result=invoke('sync');assert result['posts']==[] and len(calls)==1
         assert state['repositories'][0]['baseline']['sha']=='b'*40
         assert 'Focus on configuration compatibility' in calls[-1]['params']['instructions']
@@ -164,8 +181,11 @@ def e2e(args,root,fixture,server,current):
         done(call('install-plugin',{'source_kind':'local','source':str(fixture)})['task_id'])
         call('save-plugin',{'id':'github-watch','enabled':1,'values':{}})
         call('plugin-admin',{'id':'github-watch','action':'settings','profile':profile,'prompt':'Summarize configuration changes'})
-        call('plugin-admin',{'id':'github-watch','action':'save','name':'example/demo','mode':'branch'})
+        call('plugin-admin',{'id':'github-watch','action':'save','name':'example/demo','mode':'branch','interval':720})
         done(call('sync-plugin',{'id':'github-watch'})['task_id'])
+        # 刚检查过的项目在定时调度（scheduled 标记）下跳过
+        skipped=done(call('sync-plugin',{'id':'github-watch','params':{'scheduled':True}})['task_id'])
+        assert skipped['result']['plugin_result']['summary']['total']==0
         current['sha']='e'*40
         assert done(call('sync-plugin',{'id':'github-watch'})['task_id'])['result']['added']==0
         assert call('posts')['posts']==[]
