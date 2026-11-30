@@ -13,6 +13,7 @@ const freqLabel = minutes => {
  return `每 ${minutes} 分钟`;
 };
 const when = value => value ? dateLabel(value) : '';
+const reportTime = new Intl.DateTimeFormat('sv-SE', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 const analysisClass = MKBLOG.md ? 'github-analysis' : 'github-analysis plain';
 // 摘要只保留纯文本：去掉 Markdown 标记后截断
 const plain = text => text.replace(/\s+/g, ' ').replace(/[#*`]+/g, '').replace(/^[-+>]\s*/gm, '').trim();
@@ -29,7 +30,7 @@ function reportListHTML() {
  const reports = (data.repositories || []).filter(repo => !filter || repo.name === filter)
   .flatMap(repo => repo.reports.map(report => ({...report, repository:repo.name})))
   .sort((a,b) => Date.parse(b.created_at) - Date.parse(a.created_at) || a.repository.localeCompare(b.repository));
- return reports.slice(0,shown).map(report => `<article class="github-report"><div class="github-report-meta"><a href="https://github.com/${esc(report.repository)}" target="_blank" rel="noopener">${esc(report.repository)}</a><time>${esc(when(report.created_at))}</time></div><details><summary><h2>${esc(report.target || '项目更新')}</h2><p class="github-summary">${esc(plain(report.text).slice(0,240))}${report.text.length>240?'…':''}</p><span class="text-link github-read">查看分析</span></summary><p class="small-label">${esc(report.base.slice(0,8))} → ${esc(report.head.slice(0,8))}${report.model ? ` · ${esc(report.model)}` : ''}</p><div class="${analysisClass}">${md(report.text)}</div><p class="small-label">${esc(report.coverage)}</p></details></article>`).join('') + (reports.length>shown ? '<button type="button" id="github-more" class="github-more">加载更多</button>' : '') || empty('还没有更新分析', '首次检查只建立基线，之后项目有变化时会生成分析。', 'clock');
+ return reports.slice(0,shown).map(report => `<article class="github-report"><div class="github-report-meta"><a href="https://github.com/${esc(report.repository)}" target="_blank" rel="noopener">${esc(report.repository)}</a><time datetime="${esc(report.created_at)}">${esc(reportTime.format(new Date(report.created_at)))}</time></div><details><summary><h2>${esc(report.target || '项目更新')}</h2><p class="github-summary">${esc(plain(report.text).slice(0,240))}${report.text.length>240?'…':''}</p><span class="text-link github-read">查看分析</span></summary><p class="small-label">${esc(report.base.slice(0,8))} → ${esc(report.head.slice(0,8))}${report.model ? ` · ${esc(report.model)}` : ''}</p><div class="${analysisClass}">${md(report.text)}</div><p class="small-label">${esc(report.coverage)}</p></details></article>`).join('') + (reports.length>shown ? '<button type="button" id="github-more" class="github-more">加载更多</button>' : '') || empty('还没有更新分析', '首次检查只建立基线，之后项目有变化时会生成分析。', 'clock');
 }
 function render() {
  const admin = store.state.admin && !store.isStatic;
