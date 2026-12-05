@@ -208,6 +208,111 @@ fn html(state: &State) -> String {
 
 fn admin(state: &mut State, params: &Value) -> Result<Value> {
     match params["action"].as_str() {
+        Some("manage_records") if params["collection"] == "repositories" => {
+            if params["op"] == "list" {
+                let q = params["q"].as_str().unwrap_or("").trim().to_lowercase();
+                let page = params["page"].as_u64().unwrap_or(0);
+                let mut items: Vec<_> = state
+                    .repositories
+                    .iter()
+                    .filter(|repo| {
+                        repo.name.to_lowercase().contains(&q)
+                            || repo.prompt.to_lowercase().contains(&q)
+                    })
+                    .map(|repo| {
+                        json!({"id":repo.name,"title":repo.name,"content":repo.prompt,
+                        "interval_minutes":repo.interval_minutes,"report_count":repo.reports.len(),
+                        "url":format!("https://github.com/{}",repo.name)})
+                    })
+                    .collect();
+                items.sort_by(|a, b| a["id"].as_str().cmp(&b["id"].as_str()));
+                let start = usize::try_from(page)
+                    .unwrap_or(usize::MAX)
+                    .saturating_mul(25);
+                let more = items.len() > start.saturating_add(25);
+                return Ok(
+                    json!({"items":items.into_iter().skip(start).take(25).collect::<Vec<_>>(),"more":more}),
+                );
+            }
+            let name = params["record"].as_str().context("缺少仓库标识")?;
+            let index = state
+                .repositories
+                .iter()
+                .position(|repo| repo.name == name)
+                .context("仓库不存在")?;
+            match params["op"].as_str() {
+                Some("update") => {
+                    let prompt = params["content"].as_str().context("缺少分析提示词")?.trim();
+                    if prompt.len() > 16000 {
+                        bail!("提示词过长");
+                    }
+                    state.repositories[index].prompt = prompt.to_owned();
+                }
+                Some("delete") => {
+                    state.repositories.remove(index);
+                }
+                _ => bail!("仓库管理操作无效"),
+            }
+        }
+        Some("manage_records") if params["collection"] == "reports" => {
+            if params["op"] == "list" {
+                let q = params["q"].as_str().unwrap_or("").to_lowercase();
+                let mut rows = Vec::new();
+                for repo in &state.repositories {
+                    for report in &repo.reports {
+                        let title = format!("{} · {}", repo.name, report.target);
+                        if title.to_lowercase().contains(&q)
+                            || report.text.to_lowercase().contains(&q)
+                        {
+                            rows.push(json!({"id":format!("{}:{}",repo.name,report.key),"title":title,"content":report.text,"created_at":report.created_at}));
+                        }
+                    }
+                }
+                rows.sort_by(|a, b| {
+                    b["created_at"]
+                        .as_str()
+                        .cmp(&a["created_at"].as_str())
+                        .then(a["id"].as_str().cmp(&b["id"].as_str()))
+                });
+                let start = params["page"].as_u64().unwrap_or(0).min(i32::MAX as u64) as usize;
+                let mut items: Vec<_> = rows
+                    .into_iter()
+                    .skip(start.saturating_mul(25))
+                    .take(26)
+                    .collect();
+                let more = items.len() > 25;
+                items.truncate(25);
+                return Ok(json!({"items":items,"more":more}));
+            }
+            let (name, key) = params["record"]
+                .as_str()
+                .unwrap_or("")
+                .split_once(':')
+                .context("报告标识无效")?;
+            let repo = state
+                .repositories
+                .iter_mut()
+                .find(|repo| repo.name == name)
+                .context("项目不存在")?;
+            let index = repo
+                .reports
+                .iter()
+                .position(|r| r.key == key)
+                .context("报告不存在")?;
+            match params["op"].as_str() {
+                Some("update") => {
+                    let text = params["content"].as_str().unwrap_or("").trim();
+                    if text.is_empty() {
+                        bail!("分析正文不能为空");
+                    }
+                    repo.reports[index].text = text.into();
+                }
+                Some("delete") => {
+                    repo.reports.remove(index);
+                }
+                _ => bail!("报告操作无效"),
+            }
+        }
         Some("settings") => {
             let profile = params["profile"].as_i64().context("请选择模型配置")?;
             if profile <= 0 {
@@ -445,7 +550,12 @@ fn run() -> Result<()> {
         Some("data") => json!({"result":public(&state,request["params"]["admin"]==true)}),
         Some("admin") => {
             let result = admin(&mut state, &request["params"])?;
-            json!({"result":result,"state":state})
+            if request["params"]["action"] == "manage_records" && request["params"]["op"] == "list"
+            {
+                json!({"result":result})
+            } else {
+                json!({"result":result,"state":state})
+            }
         }
         Some("sync") => {
             let mut result = sync(&mut state, &request["params"])?;

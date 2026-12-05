@@ -116,6 +116,27 @@ def main():
         invoke('admin',{'action':'settings','profile':1,'admin_only':False})
         exported=invoke('export')['result']['items'];assert '<script>' not in exported['html'] and '&lt;script&gt;' in exported['html']
         invoke('admin',{'action':'settings','profile':1,'admin_only':True})
+        def records(collection,op,**params):
+            return invoke('admin',{'action':'manage_records','collection':collection,'op':op,**params})
+        repo=state['repositories'][0]
+        invoke('admin',{'action':'save','name':'example/other','mode':'branch','prompt':'Other prompt'})
+        state['repositories'][1]['reports']=[dict(repo['reports'][0])]
+        found=records('repositories','list',q='OTHER')
+        assert 'state' not in found and [r['id'] for r in found['result']['items']]==['example/other']
+        records('repositories','update',record=repo['name'],content='custom')
+        records('repositories','update',record=repo['name'],content='')
+        assert state['repositories'][0]==repo
+        report_id=repo['name']+':'+repo['reports'][0]['key']
+        records('reports','update',record=report_id,content='edited report')
+        assert [r['id'] for r in records('reports','list',q='edited report')['result']['items']]==[report_id]
+        records('reports','delete',record=report_id)
+        count=len(calls);invoke('sync',{'repository':repo['name']})
+        assert len(calls)==count and state['repositories'][0]['reports']==repo['reports'][1:]
+        assert state['repositories'][0]['baseline']==repo['baseline'] and state['repositories'][1]['reports']==repo['reports'][:1]
+        remaining=state['repositories'][0]
+        records('repositories','delete',record='example/other')
+        assert state['repositories']==[remaining] and len(records('reports','list')['result']['items'])==len(remaining['reports'])
+        print('PASS: record search, prompt inheritance, report edits, deletion scope and unchanged-version sync')
         invoke('admin',{'action':'save','name':'example/demo','mode':'release','watch_assets':True})
         count=len(calls);invoke('sync');assert len(calls)==count
         current['asset']=2

@@ -1,1 +1,308 @@
-{"protocol": 1, "id": "github-watch", "version": "0.1.3", "binary": "muke-plugin-github-watch", "name": "GitHub 项目关注", "description": "跟踪项目提交变化，使用公共模型服务生成更新分析。仓库和提示词在项目关注页管理。", "label_color": "#4e6b89", "methods": ["sync", "data", "admin", "export"], "capabilities": ["llm.generate"], "fields": [{"key": "sync_minutes", "label": "检查间隔（分钟）", "type": "number", "default": 60, "min": 5, "max": 10080}], "frontend": {"module": "plugin.js", "style": "plugin.css"}, "page": {"route": "/github", "title": "项目关注", "description": "GitHub 项目变化与分析", "tab": true}}
+{
+  "protocol": 1,
+  "id": "github-watch",
+  "version": "0.1.4",
+  "binary": "muke-plugin-github-watch",
+  "name": "GitHub 项目关注",
+  "description": "跟踪项目提交变化，使用公共模型服务生成更新分析。仓库和提示词在项目关注页管理。",
+  "label_color": "#4e6b89",
+  "record_collections": [
+    {
+      "id": "repositories",
+      "label": "关注的仓库",
+      "field_label": "仓库分析提示词（留空使用默认提示词）",
+      "fields": [
+        {"key": "url", "label": "GitHub 仓库", "type": "url"},
+        {"key": "interval_minutes", "label": "检查间隔（分钟）", "type": "number"},
+        {"key": "report_count", "label": "报告数", "type": "number"}
+      ],
+      "delete_notice": "移除关注后，将停止检查这个仓库，并删除它的所有分析报告。其他仓库不受影响。"
+    },
+    {
+      "id": "reports",
+      "label": "更新分析",
+      "field_label": "分析正文",
+      "delete_notice": "只删除这份报告，仓库仍会继续跟踪。如果版本没有变化，下次检查不会重新生成这份报告。"
+    }
+  ],
+  "methods": [
+    "sync",
+    "data",
+    "admin",
+    "export"
+  ],
+  "capabilities": [
+    "llm.generate"
+  ],
+  "fields": [
+    {
+      "key": "sync_minutes",
+      "label": "检查间隔（分钟）",
+      "type": "number",
+      "default": 60,
+      "min": 5,
+      "max": 10080
+    }
+  ],
+  "frontend": {
+    "module": "plugin.js",
+    "style": "plugin.css"
+  },
+  "page": {
+    "route": "/github",
+    "title": "项目关注",
+    "description": "GitHub 项目变化与分析",
+    "tab": true
+  },
+  "native": {
+    "version": 1,
+    "pages": [
+      {
+        "id": "repositories",
+        "title": "项目关注",
+        "collection": "repositories",
+        "title_field": "name",
+        "subtitle_field": "error",
+        "time_field": "checked_at",
+        "children": [
+          {
+            "id": "preview",
+            "title": "提示词试运行",
+            "collection": "preview",
+            "time_field": "created_at",
+            "markdown_field": "text"
+          },
+          {
+            "id": "reports",
+            "title": "更新分析",
+            "collection": "reports",
+            "title_field": "target",
+            "time_field": "created_at",
+            "markdown_field": "text"
+          }
+        ],
+        "actions": [
+          {
+            "title": "添加关注",
+            "values": {
+              "action": "save"
+            },
+            "fields": [
+              {
+                "key": "name",
+                "title": "仓库（所有者/名称）",
+                "type": "text",
+                "required": true
+              },
+              {
+                "key": "mode",
+                "title": "跟踪方式",
+                "type": "select",
+                "choices": [
+                  "branch",
+                  "release",
+                  "tag"
+                ],
+                "labels": {
+                  "branch": "分支提交",
+                  "release": "Release 发布",
+                  "tag": "Tag 标签"
+                },
+                "default": "branch"
+              },
+              {
+                "key": "branch",
+                "title": "分支（留空使用默认分支）",
+                "type": "text"
+              },
+              {
+                "key": "filter",
+                "title": "名称筛选",
+                "type": "text"
+              },
+              {
+                "key": "interval",
+                "title": "检查间隔（分钟）",
+                "type": "number",
+                "default": 1440
+              },
+              {
+                "key": "prereleases",
+                "title": "包含预发布版本",
+                "type": "boolean",
+                "default": false
+              },
+              {
+                "key": "watch_assets",
+                "title": "关注附件变化",
+                "type": "boolean",
+                "default": false
+              },
+              {
+                "key": "prompt",
+                "title": "项目提示词",
+                "type": "multiline"
+              }
+            ]
+          },
+          {
+            "title": "分析设置",
+            "values": {
+              "action": "settings"
+            },
+            "data_bindings": {
+              "profile": "settings.profile",
+              "prompt": "settings.prompt",
+              "admin_only": "settings.admin_only"
+            },
+            "fields": [
+              {
+                "key": "profile",
+                "title": "模型配置",
+                "type": "select",
+                "choices_source": "models",
+                "value_type": "integer",
+                "required": true
+              },
+              {
+                "key": "admin_only",
+                "title": "仅管理员可见",
+                "type": "boolean",
+                "default": true
+              },
+              {
+                "key": "token",
+                "title": "GitHub Token（留空保留）",
+                "type": "password"
+              },
+              {
+                "key": "clear_token",
+                "title": "清除已保存的 Token",
+                "type": "boolean",
+                "default": false
+              },
+              {
+                "key": "prompt",
+                "title": "默认提示词",
+                "type": "multiline"
+              }
+            ]
+          },
+          {
+            "title": "立即检查",
+            "target": "sync",
+            "bindings": {
+              "repository": "name"
+            }
+          },
+          {
+            "title": "编辑关注",
+            "values": {
+              "action": "save"
+            },
+            "bindings": {
+              "name": "name"
+            },
+            "initial_bindings": {
+              "name": "name",
+              "mode": "mode",
+              "branch": "branch",
+              "filter": "filter",
+              "prereleases": "prereleases",
+              "watch_assets": "watch_assets",
+              "prompt": "prompt",
+              "interval": "interval_minutes"
+            },
+            "fields": [
+              {
+                "key": "name",
+                "title": "仓库（所有者/名称）",
+                "type": "text",
+                "required": true
+              },
+              {
+                "key": "mode",
+                "title": "跟踪方式",
+                "type": "select",
+                "choices": [
+                  "branch",
+                  "release",
+                  "tag"
+                ],
+                "labels": {
+                  "branch": "分支提交",
+                  "release": "Release 发布",
+                  "tag": "Tag 标签"
+                },
+                "default": "branch"
+              },
+              {
+                "key": "branch",
+                "title": "分支（留空使用默认分支）",
+                "type": "text"
+              },
+              {
+                "key": "filter",
+                "title": "名称筛选",
+                "type": "text"
+              },
+              {
+                "key": "interval",
+                "title": "检查间隔（分钟）",
+                "type": "number",
+                "default": 1440
+              },
+              {
+                "key": "prereleases",
+                "title": "包含预发布版本",
+                "type": "boolean",
+                "default": false
+              },
+              {
+                "key": "watch_assets",
+                "title": "关注附件变化",
+                "type": "boolean",
+                "default": false
+              },
+              {
+                "key": "prompt",
+                "title": "项目提示词",
+                "type": "multiline"
+              }
+            ]
+          },
+          {
+            "title": "试运行提示词",
+            "target": "sync",
+            "values": {
+              "action": "preview"
+            },
+            "bindings": {
+              "repository": "name"
+            },
+            "initial_bindings": {
+              "prompt": "prompt"
+            },
+            "fields": [
+              {
+                "key": "prompt",
+                "title": "提示词",
+                "type": "multiline"
+              }
+            ]
+          },
+          {
+            "title": "移除关注",
+            "confirm": true,
+            "values": {
+              "action": "remove"
+            },
+            "bindings": {
+              "name": "name"
+            }
+          }
+        ]
+      }
+    ]
+  }
+}
