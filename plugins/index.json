@@ -1,0 +1,11 @@
+{
+  "plugins": [
+    {
+      "id": "github-watch",
+      "name": "GitHub 项目关注",
+      "description": "跟踪 GitHub 仓库动态（issue/release/提交），LLM 增量分析摘要",
+      "repo": "https://github.com/mukelab/muke-plugins",
+      "path": "plugins/github-watch"
+    }
+  ]
+}
