@@ -6,6 +6,20 @@
       "description": "跟踪 GitHub 仓库动态（issue/release/提交），LLM 增量分析摘要",
       "repo": "https://github.com/mukelab/muke-plugins",
       "path": "plugins/github-watch"
+    },
+    {
+      "id": "comment-sentinel",
+      "name": "评论哨兵",
+      "description": "订阅新评论事件，流式调用模型逐条评估（正常/可疑/垃圾）并给出理由",
+      "repo": "https://github.com/mukelab/muke-plugins",
+      "path": "plugins/comment-sentinel"
+    },
+    {
+      "id": "article-digest",
+      "name": "文章摘要",
+      "description": "新文章发布后自动生成一句话摘要写回文章卡，不另发动态",
+      "repo": "https://github.com/mukelab/muke-plugins",
+      "path": "plugins/article-digest"
     }
   ]
 }
